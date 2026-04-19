@@ -1,0 +1,82 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  createdAt     DateTime  @default(now())
+  balance       Json      // per-asset balances, e.g. { BTC: 0.5, ETH: 1.2 }
+  stakes        Stake[]
+  deposits      Deposit[]
+
+  @@map("users")
+}
+
+model Deposit {
+  id            String    @id @default(cuid())
+  userId        String
+  asset         String
+  network       String
+  amount        Float
+  txHash        String?   @unique
+  status        String    @default("pending") // pending, verifying, confirmed
+  confirmations Int       @default(0)
+  detectedAt    DateTime?
+  confirmedAt   DateTime?
+  createdAt     DateTime  @default(now())
+
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("deposits")
+}
+
+model Stake {
+  id             String    @id @default(cuid())
+  userId         String
+  poolId         String
+  amount         Float
+  asset          String
+  startDate      DateTime  @default(now())
+  unlockDate     DateTime
+  rewardAccrued Float     @default(0)
+  status         String    @default("active") // active, unlocked, withdrawn
+
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pool           Pool      @relation(fields: [poolId], references: [id])
+
+  @@map("stakes")
+}
+
+model Pool {
+  id     String  @id @default(cuid())
+  name   String
+  symbol String
+  apy    Float
+  tvl    Float
+  lockDays Int
+  active Boolean @default(true)
+
+  stakes Stake[]
+
+  @@map("pools")
+}
+
+model PriceSnapshot {
+  id        String   @id @default(cuid())
+  symbol    String
+  price     Float
+  change24h Float
+  timestamp DateTime @default(now())
+
+  @@map("price_snapshots")
+}
